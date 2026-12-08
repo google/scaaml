@@ -50,7 +50,7 @@ version = {attr = "scaaml.__version__"}
 
 [project.optional-dependencies]
 capture = [
-    "chipwhisperer<7.0",  # Capture pipeline.
+    "chipwhisperer<8.0",  # Capture pipeline.
 ]
 dev = [
     "flake8",
