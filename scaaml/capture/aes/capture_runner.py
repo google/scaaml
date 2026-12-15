@@ -13,13 +13,13 @@
 # limitations under the License.
 """CaptureRunner runs the capture."""
 
-from typing import Dict, NamedTuple, Optional, Tuple
+from typing import Dict, NamedTuple, Optional, Tuple, cast
 
 import numpy as np
 import numpy.typing as npt
 
 import chipwhisperer as cw
-from chipwhisperer.common.traces import Trace
+from chipwhisperer.common.project import TraceContainer
 
 from scaaml.capture.capture_runner import AbstractCaptureRunner
 from scaaml.capture.crypto_input import AbstractCryptoInput
@@ -43,7 +43,8 @@ class CaptureRunner(AbstractCaptureRunner):
         """
         return CryptoInput(kt_element=kt_element)
 
-    def capture_trace(self, crypto_input: CryptoInput) -> Optional[Trace]:
+    def capture_trace(self,
+                      crypto_input: CryptoInput) -> Optional[TraceContainer]:
         """Try to capture a single trace.
 
         Args:
@@ -54,7 +55,7 @@ class CaptureRunner(AbstractCaptureRunner):
 
         Raises:
           Warning, OSError: If cw.capture_trace raises.
-          AssertionError: If the textin in the trace is different from
+          AssertionError: If the plaintext in the trace is different from
             plaintext.
         """
         plaintext = bytearray(crypto_input.plaintext)
@@ -68,16 +69,19 @@ class CaptureRunner(AbstractCaptureRunner):
         target = self._communication.target
         assert target is not None
 
-        # Capture the trace.
+        # Capture the trace. Explicitly pass as_int=False because CW 7.0
+        # changed the default to True, while ScopeTemplate/Dataset expect
+        # float traces (and LeCroyScope raises NotImplementedError for as_int).
         # TODO(issue #79): Allow typechecking of this call.
         trace = cw.capture_trace(
             scope=scope,  # type: ignore[arg-type]
             target=target,
             plaintext=plaintext,  # type: ignore[arg-type]
             key=key,  # type: ignore[arg-type]
+            as_int=False,
         )
 
-        return trace
+        return cast(Optional[TraceContainer], trace)
 
     def get_attack_points_and_measurement(
         self, crypto_alg: AbstractSCryptoAlgorithm,
@@ -102,13 +106,13 @@ class CaptureRunner(AbstractCaptureRunner):
         while True:  # Make sure to capture the trace.
             trace = self.capture_trace(crypto_input=crypto_input)
             if trace:
-                assert trace.textin == crypto_input.plaintext
+                assert trace.plaintext == crypto_input.plaintext
                 attack_points = crypto_alg.attack_points(
                     plaintext=crypto_input.plaintext,
                     key=crypto_input.key,
                 )
-                assert trace.textout == attack_points["ciphertext"]
+                assert trace.ciphertext == attack_points["ciphertext"]
                 measurement = {
-                    "trace1": trace.wave,
+                    "trace1": trace.trace,
                 }
                 return attack_points, measurement

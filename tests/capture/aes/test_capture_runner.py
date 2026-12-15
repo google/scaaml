@@ -41,13 +41,48 @@ def test_capture_trace(mock_capture_trace):
                    dtype=np.uint8)
     plaintext = np.array([255, 254, 0, 3, 4, 5, 6, 7, 8, 9, 15, 1, 2, 3, 1, 5],
                          dtype=np.uint8)
-    mock_capture_trace.return_value.textin = bytearray(plaintext)
+    mock_capture_trace.return_value.plaintext = bytearray(plaintext)
     crypto_input = CryptoInput(KeyTextPair(keys=key, texts=plaintext))
     capture_runner.capture_trace(crypto_input=crypto_input)
     mock_capture_trace.assert_called_once_with(scope=m_scope.scope,
                                                target=m_communication.target,
                                                plaintext=bytearray(plaintext),
-                                               key=bytearray(key))
+                                               key=bytearray(key),
+                                               as_int=False)
+
+
+@patch.object(cw, "capture_trace")
+def test_get_attack_points_and_measurement(mock_capture_trace):
+    key = np.arange(16, dtype=np.uint8)
+    plaintext = np.array([255, 254, 0, 3, 4, 5, 6, 7, 8, 9, 15, 1, 2, 3, 1, 5],
+                         dtype=np.uint8)
+    ciphertext = AESSBOX.ciphertext(key=bytearray(key),
+                                    plaintext=bytearray(plaintext))
+    wave = np.array([0.1, -0.2, 0.3], dtype=np.float32)
+    mock_capture_trace.side_effect = [
+        None,
+        cw.TraceContainer(
+            trace=wave,
+            plaintext=bytearray(plaintext),
+            ciphertext=bytearray(ciphertext),
+            key=bytearray(key),
+        ),
+    ]
+    m_crypto_alg = MagicMock()
+    expected_ap = {"ciphertext": bytearray(ciphertext)}
+    m_crypto_alg.attack_points.return_value = expected_ap
+    capture_runner = CaptureRunner(crypto_algorithms=[m_crypto_alg],
+                                   scope=MagicMock(),
+                                   communication=MagicMock(),
+                                   control=MagicMock(),
+                                   dataset=MagicMock())
+    crypto_input = CryptoInput(KeyTextPair(keys=key, texts=plaintext))
+    attack_points, measurement = (
+        capture_runner.get_attack_points_and_measurement(
+            crypto_alg=m_crypto_alg, crypto_input=crypto_input))
+    assert mock_capture_trace.call_count == 2
+    assert attack_points == expected_ap
+    assert np.array_equal(measurement["trace1"], wave)
 
 
 @patch.object(CaptureRunner, "get_attack_points_and_measurement")
