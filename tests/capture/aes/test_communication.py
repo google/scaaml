@@ -23,7 +23,9 @@ from scaaml.capture.aes.communication import CWCommunication
 @patch.object(cw, 'target')
 def test_with(mock_target_fn):
     mock_scope = MagicMock()
-    mock_target_fn.return_value = SimpleSerial()
+    mock_target = MagicMock(spec=SimpleSerial)
+    mock_target_fn.return_value = mock_target
     with CWCommunication(mock_scope) as target:
         assert isinstance(target.target, SimpleSerial)
         assert target.target.protver == '1.1'
+    mock_target.dis.assert_called_once_with()

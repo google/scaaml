@@ -16,7 +16,7 @@
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 import pytest
 
-import chipwhisperer.analyzer.attacks.models as cw_models
+import chipwhisperer.analyzer.leakage_models as cw_models
 import numpy as np
 
 from scaaml.aes_forward import AESSBOX
@@ -107,13 +107,16 @@ def test_last_round_state_diff():
                 byte_index=i,
             )
 
-            expected = cw_models.aes128_leakage.LastroundStateDiff().leakage(
-                pt=plaintext,
-                ct=ciphertext,
-                key=target_value,
-                bnum=i,
-            )
+            expected = int(cw_models.inv_sbox[ciphertext[i] ^ target_value[i]] ^
+                           ciphertext[cw_models.invshiftrow_table[i]])
+            expected_hw = int(
+                cw_models.last_round_state_diff(
+                    pt=plaintext[:, np.newaxis],
+                    ct=ciphertext[:, np.newaxis],
+                    subkey=i,
+                )[0, target_value[i]])
             assert computed == expected
+            assert computed.bit_count() == expected_hw
 
 
 @pytest.mark.parametrize("cls", AttackPointAES128.__subclasses__())
