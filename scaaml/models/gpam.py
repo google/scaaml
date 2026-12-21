@@ -115,7 +115,8 @@ class ScaledNorm(layers.Layer):  # type: ignore[type-arg]
         axes = list(range(len(x.shape)))[self._begin_axis:]
         mean_square = tf.reduce_mean(tf.math.square(x), axes, keepdims=True)
         x = x * tf.math.rsqrt(mean_square + self._epsilon)
-        return x * self._scale
+        result: Tensor = x * self._scale
+        return result
 
     def get_config(self) -> dict[str, Any]:
         """Return the config to allow saving and loading of the model.
