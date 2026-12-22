@@ -13,7 +13,7 @@
 # limitations under the License.
 """Iterates over examples in a dataset."""
 
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple, cast
 from typing_extensions import Self
 
 import numpy as np
@@ -71,7 +71,8 @@ class ExampleIterator:
                 self._shards_list.append((shard_id, shard, current_split))
         self._shard_idx = 0
         # _shard_iterator is initialized by the first call of __next__.
-        self._shard_iterator: Iterator[Any] = iter([])
+        self._shard_iterator: Iterator[Dict[str,
+                                            npt.NDArray[np.generic]]] = iter([])
 
     def __iter__(self) -> Self:
         """Returns self."""
@@ -96,12 +97,16 @@ class ExampleIterator:
             shard_id, shard, split = self._shards_list[self._shard_idx]
             self._shard_idx += 1
             num_example: int = shard["examples"]
-            self._shard_iterator = Dataset.inspect(
-                dataset_path=self._dataset_path,
-                split=split,
-                shard_id=shard_id,
-                num_example=num_example,
-                verbose=False).as_numpy_iterator()
+            self._shard_iterator = cast(
+                Iterator[Dict[str, npt.NDArray[np.generic]]],
+                Dataset.inspect(
+                    dataset_path=self._dataset_path,
+                    split=split,
+                    shard_id=shard_id,
+                    num_example=num_example,
+                    verbose=False,
+                ).as_numpy_iterator(),
+            )
             return next(self)
 
     def __len__(self) -> int:

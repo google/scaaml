@@ -31,7 +31,7 @@ from typing import (
 from glob import glob
 from termcolor import cprint
 from tqdm.auto import tqdm
-from chipwhisperer.common.traces import Trace
+from chipwhisperer.common.project import TraceContainer
 import numpy as np
 import numpy.typing as npt
 import tensorflow as tf
@@ -99,7 +99,7 @@ def tf_cap_memory() -> None:
                 print(e)
 
 
-def convert_shard_to_cw(info: Dict[str, Any]) -> List[Trace]:
+def convert_shard_to_cw(info: Dict[str, Any]) -> List[TraceContainer]:
     # avoid trashing the HD by de-synchronizing multi process
     time.sleep(randint(0, 100) / 1000)
     cw_traces = []
@@ -113,14 +113,15 @@ def convert_shard_to_cw(info: Dict[str, Any]) -> List[Trace]:
         wave = np.squeeze(shard["traces"][idx])
         wave = wave[:info["trace_len"]]
 
-        t = Trace(wave, pts[idx], cts[idx], keys[idx])
+        t = TraceContainer(  # type: ignore[no-untyped-call]
+            wave, pts[idx], cts[idx], keys[idx])
         cw_traces.append(t)
     return cw_traces
 
 
 def convert_to_chipwhisperer_format(file_pattern: str, num_shards: int,
                                     num_traces_by_shard: int,
-                                    trace_len: int) -> List[Trace]:
+                                    trace_len: int) -> List[TraceContainer]:
 
     filenames = glob(file_pattern)[:num_shards]
     num_traces = len(filenames) * num_traces_by_shard
