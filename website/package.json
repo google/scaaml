@@ -14,6 +14,6 @@
     "astro": "^7.5.1",
     "satteri-mathjax": "^0.3.0",
     "sharp": "^0.35.5",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
